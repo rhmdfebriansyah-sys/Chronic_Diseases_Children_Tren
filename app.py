@@ -91,7 +91,7 @@ def regression(df):
 
 # ---------------------------------------------------------------- sidebar
 st.sidebar.title("🩺 Early Childhood Health Analytics")
-st.sidebar.caption("Tema 2 — Clustering Provinsi Berdasarkan Penyakit Kronis Anak")
+st.sidebar.caption("Clustering Provinsi Berdasarkan Penyakit Kronis Anak")
 up = st.sidebar.file_uploader("Unggah CSV (opsional)", type="csv")
 try:
     raw, df = load(up if up is not None else "chronic_disease_children_trend.csv")
@@ -106,7 +106,16 @@ scaler = StandardScaler().fit(df[DIS])
 X = scaler.transform(df[DIS])
 kres = k_search(X)
 k_auto = int(kres.sort_values(["Silhouette", "DBI"], ascending=[False, True]).iloc[0].k)
-K = st.sidebar.slider("Jumlah cluster (k)", 2, 7, k_auto, help=f"Rekomendasi otomatis (Silhouette tertinggi): k = {k_auto}")
+# Nilai k disimpan di session_state agar tetap berlaku di semua halaman;
+# slider-nya sendiri ada di halaman Clustering.
+if "K" not in st.session_state:
+    st.session_state.K = k_auto
+K = st.session_state.K
+
+
+def _set_k():
+    st.session_state.K = st.session_state.k_slider
+
 
 kmeans = KMeans(n_clusters=K, n_init=20, random_state=SEED).fit(X)
 df["Cluster"] = kmeans.labels_
@@ -154,6 +163,8 @@ elif page == "🧩 Clustering":
     c[1].metric("DBI K-Means ↓", f"{davies_bouldin_score(X, kmeans.labels_):.3f}")
     c[2].metric("Silhouette Hierarchical ↑", f"{silhouette_score(X, hc.labels_):.3f}")
     c[3].metric("DBI Hierarchical ↓", f"{davies_bouldin_score(X, hc.labels_):.3f}")
+    st.slider("Jumlah cluster (k)", 2, 7, value=K, key="k_slider", on_change=_set_k,
+              help=f"Rekomendasi otomatis (Silhouette tertinggi): k = {k_auto}")
 
     t1, t2, t3, t4 = st.tabs(["Penentuan k", "Peta cluster", "Profil cluster", "Dendrogram"])
     with t1:
